@@ -115,6 +115,8 @@
   #pkRemover{align-self:flex-start;background:#3a1010;border:1px solid #a03030;color:#ffd9d9;border-radius:4px;padding:6px 12px;cursor:pointer;font:inherit;font-size:.82rem}
   #pkRemover[hidden]{display:none}
 
+  .o.buffl{display:flex;align-items:center;justify-content:flex-start;gap:.4em;color:#3a2412;text-shadow:0 1px 0 rgba(255,235,190,.55);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-weight:700;cursor:pointer;white-space:nowrap}
+  .o.buffl input{accent-color:#b8862b;width:1.15em;height:1.15em;margin:0;cursor:pointer}
   .ren{margin-left:10px;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:.78rem;letter-spacing:0;color:#d8cfbd;cursor:pointer}
   .ren input{accent-color:var(--gold);vertical-align:-1px}
   .dano2{grid-template-columns:repeat(2,1fr)}
@@ -288,6 +290,12 @@ mk('div','lbl right',[300,160,498,200],15,{text:'Pontos de atributo'});
 mk('div','lbl right',[300,367,498,407],15,{text:'Pontos de maestria'});
 const ptsA = mk('div','pts right',[505,160,582,200],22,{title:'Pontos de atributo disponíveis'});
 const ptsM = mk('div','pts right',[505,367,582,407],22,{title:'Pontos de maestria disponíveis'});
+
+/* Buff: ao marcar, Espírito vira 999 e os bônus abaixo são SOMADOS ao resultado final */
+const BUFF = {vida:793, mana:199, folego:279, acf:238, esqf:295, deff:99, acm:152, esqm:220, defm:100, danoF:124.1, danoM:66.9, velAt:3.1, velMov:4.8};
+const buffLbl = mk('label','buffl',[596,160,700,200],15,{title:'Buff: Espírito 999 e bônus de status (HP +793, Mana +199, Fôlego +279, Ac. F. +238, Esq. F. +295, Def. F. +99, Ac. M. +152, Esq. M. +220, Def. M. +100, Dano F. +124,1, Dano M. +66,9, Vel. Atq. +3,1, Vel. Mov. +4,8)'});
+buffLbl.innerHTML = '<input type="checkbox" id="buff"><span>Buff</span>';
+const buffOn = () => $('buff').checked;
 
 function fieldGroup(list, y0, y1, iconY0, iconY1){
   list.forEach(f => {
@@ -690,6 +698,7 @@ function render(){
       return {val: `${t < 0 ? '-' : '+'}${num(t)}${un}`, rot, dica};
     })};
   });
+  if (buffOn()) bonusData.push({nome:'Buff', linhas:[{val:'+' + num(BUFF.velAt) + '%', rot:'Vel. Ataque'}, {val:'+' + num(BUFF.velMov) + '%', rot:'Vel. Movimento'}]});
   $('bonus').innerHTML = bonusData.map(b =>
     `<div class="card bonus"><h3>${b.nome}</h3><ul>${b.linhas.map(l =>
       `<li${l.dica ? ` title="${l.dica}"` : ''}><b>${l.val}</b> ${l.rot}</li>`).join('')}</ul></div>`
@@ -705,11 +714,13 @@ function render(){
   const vida   = BASE_LVL1[0] + POR_LEVEL[0]*lv + 20*dC + 4*dF;
   const mana   = BASE_LVL1[1] + POR_LEVEL[1]*lv + 4.9*dM + 6.9*dE;
   const folego = BASE_LVL1[2] + POR_LEVEL[2]*lv + 4.1*dF + 4.3*dA;
+  const bf = buffOn() ? BUFF : null;
   const barra = (el, v) => { const n = Math.floor(v + 1e-9); el.textContent = `${n} / ${n}`; };
-  barra(barVida, vida); barra(barMana, mana); barra(barFolego, folego);
+  barra(barVida, vida + (bf ? bf.vida : 0)); barra(barMana, mana + (bf ? bf.mana : 0)); barra(barFolego, folego + (bf ? bf.folego : 0));
   const cb = val(MAESTRIAS[0]), esqf = val(MAESTRIAS[1]), ea = val(MAESTRIAS[2]);
   const eq = statEquip();
-  const finais = [3*D + cb, 5*A + esqf, 0, 3*D + ea, 5*A, 0.4*E].map((v, i) => v + eq[i]);
+  const bfv = bf ? [bf.acf, bf.esqf, bf.deff, bf.acm, bf.esqm, bf.defm] : [0,0,0,0,0,0];
+  const finais = [3*D + cb, 5*A + esqf, 0, 3*D + ea, 5*A, 0.4*E].map((v, i) => v + eq[i] + bfv[i]);
   finais.forEach((v, i) => statOut[i].textContent = num(v));
   atualizarEquipUI();
 
@@ -722,7 +733,8 @@ function render(){
   else { ren.disabled = false; ren.title = 'Renegado: +20% de dano'; }
   const fr = ren.checked ? 1.2 : 1;   // Renegado: +20% de dano
   danoTot = [(sv0(arma,'Dano físico') * rm + 2*blocos('forca') + 0.75*pcPts + 1.0*dfPts) * fr, (sv0(arma,'Dano mágico') * rm + 1*blocos('mente')) * fr];
-  EVASIVOS.forEach(f => $(f.id + '-t').textContent = fmt(5*A + esqEvMag() + 2*val(f)));
+  if (bf){ danoTot[0] += bf.danoF; danoTot[1] += bf.danoM; }
+  EVASIVOS.forEach(f => $(f.id + '-t').textContent = fmt(5*A + esqEvMag() + 2*val(f) + (bf ? bf.esqm : 0)));
   $('danoFis').textContent = fmt(danoTot[0]);
   $('danoMag').textContent = fmt(danoTot[1]);
 }
@@ -755,6 +767,21 @@ levelEl.addEventListener('input', () => {
 });
 levelEl.addEventListener('change', () => { levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
 $('renegado').addEventListener('change', render);
+$('buff').addEventListener('change', () => {
+  if (buffOn()){
+    const esp = ATRIBUTOS.find(f => f.id === ATTR_ID['Espírito']);
+    const novos = {}; ATRIBUTOS.forEach(f => { novos[f.id] = val(f); });
+    if (novos[esp.id] < 999) novos[esp.id] = 999;
+    const ptsA = ATRIBUTOS.reduce((s, f) => s + (novos[f.id] - f.base), 0);
+    const est = ptsA > pontosAttrDe(299, 20) ? null : estadoMinimo(ptsA, spent(MAEST_POOL), getReset(), getLevel());
+    if (!est){ toast('O Buff exige Espírito 999, que não cabe nos pontos disponíveis até o Reset 20.'); $('buff').checked = false; return; }
+    const mudou = novos[esp.id] !== val(esp), subiu = est.level !== getLevel() || est.reset !== getReset();
+    ATRIBUTOS.forEach(f => { $(f.id).value = novos[f.id]; });
+    levelEl.value = est.level; resetEl.value = est.reset;
+    if (mudou || subiu) toast(`Buff: ${[mudou ? 'Espírito 999' : '', subiu ? `Level ${est.level} · Reset ${est.reset}` : ''].filter(Boolean).join(' · ')} (ajustado automaticamente).`, 'info', 6000);
+  }
+  render();
+});
 resetEl.addEventListener('change', () => { enforceTotals(); aplicarRequisitos(); });
 
 /* ---------- Salvar print (PNG) ----------
