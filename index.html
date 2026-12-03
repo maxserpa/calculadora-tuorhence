@@ -117,12 +117,11 @@
 
   .o.buffl{display:flex;align-items:center;justify-content:flex-start;gap:.4em;color:#3a2412;text-shadow:0 1px 0 rgba(255,235,190,.55);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-weight:700;cursor:pointer;white-space:nowrap}
   .o.buffl input{accent-color:#b8862b;width:1.15em;height:1.15em;margin:0;cursor:pointer}
-  .mag4{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .mag4 .evc{min-width:0;overflow:hidden}
-  .mag4 .evc div{font-size:.8rem;overflow-wrap:anywhere}
-  .mag4 .evc div b{font-size:.95rem}
-  .mag4 .evc input{width:5.5em}
-  @media(max-width:640px){.mag4{grid-template-columns:repeat(2,1fr)}}
+  .stage .bgp{position:absolute;left:0;width:100%;overflow:hidden;pointer-events:none}
+  .stage .bgp img{position:absolute;left:0;width:100%}
+  .o.lbl.fx{color:#1e0f05;text-shadow:0 1px 0 rgba(255,235,190,.8)}
+  .o.tile{background:linear-gradient(#2c1c11,#18110a);border:1px solid #6a4a24;box-shadow:inset 0 0 0 2px #1b120a,inset 0 0 0 3px #4a331b;box-sizing:border-box;pointer-events:none;white-space:nowrap}
+  input.o.mi{background:linear-gradient(#050403,#15100b);border:1px solid #6a4a24;border-radius:3px;box-sizing:border-box}
   .ren{margin-left:10px;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:.78rem;letter-spacing:0;color:#d8cfbd;cursor:pointer}
   .ren input{accent-color:var(--gold);vertical-align:-1px}
   .dano2{grid-template-columns:repeat(2,1fr)}
@@ -182,16 +181,7 @@
     </div>
     <div class="evnota" id="renNota" hidden></div>
   </section>
-  <section class="sec">
-    <h2>Maestrias Mágicas</h2>
-    <div class="cards3 mag4" id="magos"></div>
-    <div class="evnota">Cada ponto aumenta o dano da skill. O dano mágico total usa a magia de maior dano entre as skills com pontos. Usa pontos de maestria.</div>
-  </section>
-  <section class="sec">
-    <h2>Evasivo Elemental</h2>
-    <div class="cards3" id="evasivos"></div>
-    <div class="evnota">Cada ponto = +2 de esquiva contra magias do elemento (soma-se à Esquiva Mágica geral). Usa pontos de maestria.</div>
-  </section>
+  <div id="hid" hidden></div>
   <section class="sec">
     <h2>Bônus Adquiridos pelos Atributos</h2>
     <div class="cards3" id="bonus"></div>
@@ -283,11 +273,25 @@ const BONUS = [
 
 /* ---------- Montagem dos campos sobre a imagem ---------- */
 const stage = document.getElementById('stage');
+/* A imagem é cortada em SPLIT e ganha EXTRA px de faixa de madeira para os campos de maestria mágica e evasivo */
+const SPLIT = 537, EXTRA = 216, STAGE_H = IMG_H + EXTRA, FAIXA = [537, 553];
+let rawY = false;
+const mapY = y => rawY ? y : (y >= SPLIT ? y + EXTRA : y);
+stage.style.aspectRatio = IMG_W + '/' + STAGE_H;
+(function(){
+  const base = stage.querySelector('img'), src = base.src;
+  const wrap = (top, h, imgTop, imgH, el) => { const w = document.createElement('div'); w.className = 'bgp'; w.style.top = (top / STAGE_H * 100) + '%'; w.style.height = (h / STAGE_H * 100) + '%'; el.style.top = imgTop + '%'; el.style.height = imgH + '%'; w.appendChild(el); stage.appendChild(w); };
+  base.style.cssText = '';
+  wrap(0, SPLIT, 0, IMG_H / SPLIT * 100, base);
+  const g = new Image(); g.src = src; g.alt = ''; wrap(SPLIT, EXTRA, -FAIXA[0] / (FAIXA[1] - FAIXA[0]) * 100, IMG_H / (FAIXA[1] - FAIXA[0]) * 100, g);
+  const b2 = new Image(); b2.src = src; b2.alt = ''; wrap(SPLIT + EXTRA, IMG_H - SPLIT, -SPLIT / (IMG_H - SPLIT) * 100, IMG_H / (IMG_H - SPLIT) * 100, b2);
+})();
 function place(e, x0, y0, x1, y1, fs){
+  y0 = mapY(y0); y1 = mapY(y1);
   e.style.left = (x0 / IMG_W * 100) + '%';
-  e.style.top = (y0 / IMG_H * 100) + '%';
+  e.style.top = (y0 / STAGE_H * 100) + '%';
   e.style.width = ((x1 - x0) / IMG_W * 100) + '%';
-  e.style.height = ((y1 - y0) / IMG_H * 100) + '%';
+  e.style.height = ((y1 - y0) / STAGE_H * 100) + '%';
   if (fs) e.style.fontSize = `max(${(fs / IMG_W * 100).toFixed(3)}cqw, ${Math.min(fs, 10)}px)`;
 }
 function mk(tag, cls, rect, fs, props){
@@ -335,18 +339,19 @@ const statOut = STATUS.map(s => {
   return mk('div','',[s.x[0], 705, s.x[1], 725],15,{title:s.nome});
 });
 
-MAGOS.forEach(f => {
-  const d = document.createElement('div'); d.className = 'card evc';
-  d.innerHTML = `<span class="dl">${f.nome}</span><label>Pontos <input id="${f.id}" type="number" inputmode="numeric" min="0" value="0"></label>
-    <div>Melhor magia: <b id="${f.id}-t">—</b></div>`;
-  document.getElementById('magos').appendChild(d);
+/* Maestrias mágicas e evasivos: campos de pontos na faixa logo abaixo das maestrias */
+const hidEl = document.getElementById('hid'), evLbl = {};
+const faixa = (lista, y, cols, comRes) => lista.forEach((f, i) => {
+  const w = 726 / cols, x0 = 52 + i * w, cx = x0 + w / 2;
+  rawY = true;
+  mk('div','orn tile',[cx - 52, y, cx + 52, y + 56],17,{text: f.nome.replace('Evasivo de ', 'Ev. ')});
+  mk('input','mi',[cx - 34, y + 60, cx + 34, y + 84],15,{id:f.id,type:'number',inputMode:'numeric',min:0,value:0,title:f.nome});
+  if (comRes) evLbl[f.id] = mk('div','lbl fx',[x0, y + 87, x0 + w, y + 103],13,{text:'Esquiva 0'});
+  rawY = false;
+  const t = document.createElement('span'); t.id = f.id + '-t'; hidEl.appendChild(t);
 });
-EVASIVOS.forEach(f => {
-  const d = document.createElement('div'); d.className = 'card evc';
-  d.innerHTML = `<span class="dl">${f.nome}</span><label>Pontos <input id="${f.id}" type="number" inputmode="numeric" min="0" value="0"></label>
-    <div>Esquiva ${f.elem}: <b id="${f.id}-t">0</b></div>`;
-  document.getElementById('evasivos').appendChild(d);
-});
+faixa(MAGOS, SPLIT + 10, 4, false);
+faixa(EVASIVOS, SPLIT + 10 + 96, 3, true);
 
 /* ---------- Toast ---------- */
 const $ = id => document.getElementById(id);
@@ -789,19 +794,18 @@ function render(){
     const pts = val(g); let top = null;
     const elemEq = {Fogo:somaEquip('Dano de fogo', true), 'Água':somaEquip('Dano de água', true), Ar:somaEquip('Dano de ar', true)}[g.elem] || 0;
     g.magias.forEach(m => { const d = sv0(arma,'Dano mágico') * rm + somaEquip('Dano mágico', true) + elemEq + m.base + m.skill*pts + m.mente*menteV; if (!top || d > top.d) top = {d, n:m.n, cd:m.cd}; });
-    $(g.id + '-t').textContent = pts > 0 ? `${top.n} (${fmt(top.d)})` : '—';
     if (pts > 0 && (!melhor || top.d > melhor.d)) melhor = top;
   });
   const danoMagBase = melhor ? melhor.d : sv0(arma,'Dano mágico') * rm + somaEquip('Dano mágico', true) + 1*blocos('mente');
   const velItens = equipados().reduce((s2, i) => s2 + (i.s['Velocidade de ataque'] && i.s['Velocidade de ataque'][1] === '%' ? i.s['Velocidade de ataque'][0] : 0), 0) + (bf ? bf.velAt : 0) + (aneisSet() ? SET_ANEIS.velAt : 0);
   const cdMag = melhor ? Math.max(0.7, melhor.cd * (1 - 0.001*D) / (1 + velItens/100)) : 0;
-  magNome = melhor ? `${melhor.n} · cooldown ${fmt(cdMag)}s` : '';
+  magNome = melhor ? `cooldown ${fmt(cdMag)}s` : '';
   danoTot = [(sv0(arma,'Dano físico') * rm + somaEquip('Dano físico', true) + 2*blocos('forca') + 0.75*pcPts + 1.0*dfPts) * fr, danoMagBase * fr];
   if (bf){ danoTot[0] += bf.danoF; danoTot[1] += bf.danoM; }
-  EVASIVOS.forEach(f => $(f.id + '-t').textContent = fmt(5*A + esqEvMag() + 2*val(f) + (bf ? bf.esqm : 0)));
+  EVASIVOS.forEach(f => { const v = fmt(5*A + esqEvMag() + 2*val(f) + (bf ? bf.esqm : 0)); $(f.id + '-t').textContent = v; evLbl[f.id].textContent = `Esquiva ${v}`; });
   $('danoFis').textContent = fmt(danoTot[0]);
   $('danoMag').textContent = fmt(danoTot[1]);
-  $('danoMagN').textContent = magNome ? ' · ' + magNome : '';
+  $('danoMagN').textContent = magNome;
   $('renNota').hidden = !ren.checked;
 }
 const sv0 = (it, k) => it && it.s[k] ? it.s[k][0] : 0;
@@ -889,11 +893,14 @@ function salvarPrint(){
     const eqH = SP + 34 + eqRows * eqCardH + (eqRows - 1) * 10 + (eqLinhas.length ? 14 + eqLinhas.length * 21 : 0) + SP;
 
     const dtH = SP + 34 + 50 + 10 + 50 + SP;
-    const W = IMG_W + 2*PAD, H = PAD + IMG_H + GAP + eqH + GAP + dtH + GAP + secH + PAD;
+    const W = IMG_W + 2*PAD, H = PAD + STAGE_H + GAP + eqH + GAP + dtH + GAP + secH + PAD;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     c.fillStyle = '#0b0805'; c.fillRect(0, 0, W, H);
-    c.drawImage(stage.querySelector('img'), PAD, PAD, IMG_W, IMG_H);
+    const bg = stage.querySelector('img');
+    c.drawImage(bg, 0, 0, IMG_W, SPLIT, PAD, PAD, IMG_W, SPLIT);
+    c.drawImage(bg, 0, FAIXA[0], IMG_W, FAIXA[1] - FAIXA[0], PAD, PAD + SPLIT, IMG_W, EXTRA);
+    c.drawImage(bg, 0, SPLIT, IMG_W, IMG_H - SPLIT, PAD, PAD + SPLIT + EXTRA, IMG_W, IMG_H - SPLIT);
 
     // campos e textos sobre a imagem
     stage.querySelectorAll('.o').forEach(el => {
@@ -905,6 +912,8 @@ function salvarPrint(){
       const x = PAD + (r.left - stageRect.left) * k, y = PAD + (r.top - stageRect.top) * k;
       const w = r.width * k, h = r.height * k;
       const fs = parseFloat(cs.fontSize) * k;
+      if (el.classList.contains('tile')){ const g2 = c.createLinearGradient(0, y, 0, y + h); g2.addColorStop(0, '#2c1c11'); g2.addColorStop(1, '#18110a'); caminho(c, x + .5, y + .5, w - 1, h - 1, 2*k); c.fillStyle = g2; c.fill(); c.strokeStyle = '#6a4a24'; c.lineWidth = k; c.stroke(); caminho(c, x + 3*k, y + 3*k, w - 6*k, h - 6*k, 1); c.strokeStyle = '#4a331b'; c.stroke(); }
+      if (el.classList.contains('mi')){ caminho(c, x + .5, y + .5, w - 1, h - 1, 3*k); c.fillStyle = '#0c0a08'; c.fill(); c.strokeStyle = '#6a4a24'; c.lineWidth = k; c.stroke(); }
 
       if (el.classList.contains('barra')){
         const cor = BAR_CORES[['vida','mana','folego'].find(n => el.classList.contains(n))];
@@ -934,7 +943,7 @@ function salvarPrint(){
     });
 
     // bloco de equipamentos
-    const ey = PAD + IMG_H + GAP;
+    const ey = PAD + STAGE_H + GAP;
     const efundo = c.createLinearGradient(0, ey, 0, ey + eqH);
     efundo.addColorStop(0, '#17100a'); efundo.addColorStop(1, '#0e0a07');
     caminho(c, PAD + 1, ey + 1, IMG_W - 2, eqH - 2, 8); c.fillStyle = efundo; c.fill();
