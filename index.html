@@ -342,22 +342,23 @@ const ptsM = mk('div','pts right',[505,367,582,407],22,{title:'Pontos de maestri
 
 /* ---------- Buffs de Espírito ----------
    Cada buff soma um valor só no cálculo (não muda os pontos gastos). Atributos: parte que depende do Espírito + 2% do atributo.
-   Para o mesmo atributo vale o maior buff (Músculos ou Fúria Bárbara). Fonte: tabelas de teste (Espírito 50–250) e
+   Fúria Bárbara e Músculos somam entre si. Fonte: tabelas de teste (Espírito 50–250) e
    personagens de Espírito 999 sem itens. Esquivas e acertos: valor medido em 999 com a inclinação das tabelas. */
 const BUFFS = [
-  {id:'furiab',  nome:'Fúria Bárbara',        req:{forca:99, espirito:49},        ef:(E,a) => ({forca: 49.74 + 0.05*E + 0.02*a.forca})},
-  {id:'escudo',  nome:'Escudo Invisível',     req:{constituicao:99, espirito:49}, ef:E => ({defF: 49.74 + 0.05*E})},
-  {id:'anab',    nome:'Anabolizante',         req:{constituicao:99, espirito:99}, ef:(E,a) => ({constituicao: 49.74 + 0.05*E + 0.02*a.constituicao})},
+  {id:'furiab',  nome:'Fúria Bárbara',        req:{forca:99, espirito:49},        ef:(E,a) => ({forca: 49.5 + 0.05*E + 0.02*a.forca})},
+  {id:'escudo',  nome:'Escudo Invisível',     req:{constituicao:99, espirito:49}, ef:E => ({defF: 49.5 + 0.05*E})},
+  {id:'anab',    nome:'Anabolizante',         req:{constituicao:99, espirito:99}, ef:(E,a) => ({constituicao: 49.5 + 0.05*E + 0.02*a.constituicao})},
   {id:'descr',   nome:'Descrença',            req:{espirito:99},                  ef:E => ({defM: 49.6 + 0.0505*E})},
   {id:'arcanos', nome:'Esquiva Arcanos',      req:{agilidade:49, espirito:99},    ef:E => ({esqM: 72 - 0.0088*(999 - E)})},
   {id:'divina',  nome:'Esquiva Divina',       req:{agilidade:49, espirito:99},    ef:E => ({esqF: 68.5 - 0.0094*(999 - E)})},
-  {id:'leveza',  nome:'Leveza',               req:{agilidade:99, espirito:99},    ef:(E,a) => ({agilidade: 49.74 + 0.05*E + 0.02*a.agilidade, esqF: 73.5 - 0.011*(999 - E)})},
-  {id:'harpia',  nome:'Olhos de Harpia',      req:{destreza:99, espirito:99},     ef:(E,a) => ({destreza: 49.74 + 0.05*E + 0.02*a.destreza, acF: 61.9 + 0.02*a.destreza - 0.0103*(999 - E)})},
+  {id:'leveza',  nome:'Leveza',               req:{agilidade:99, espirito:99},    ef:(E,a) => ({agilidade: 49.5 + 0.05*E + 0.02*a.agilidade, esqF: 73.5 - 0.011*(999 - E)})},
+  {id:'harpia',  nome:'Olhos de Harpia',      req:{destreza:99, espirito:99},     ef:(E,a) => ({destreza: 49.5 + 0.05*E + 0.02*a.destreza, acF: 61.9 + 0.02*a.destreza - 0.0103*(999 - E)})},
   {id:'cdiv',    nome:'Concentração Divina',  req:{espirito:148},                 ef:E => ({acF: 59.9 - 0.0364*(999 - E)})},
   {id:'carc',    nome:'Concentração Arcana',  req:{espirito:148},                 ef:E => ({acM: 60.2 - 0.0236*(999 - E)})},
-  {id:'musc',    nome:'Músculos',             req:{espirito:198},                 ef:(E,a) => ({forca: 101.4 + 0.097*E + 0.02*a.forca})},
+  {id:'musc',    nome:'Músculos',             req:{espirito:198},                 ef:E => ({forca: 49.05 + 0.05*E})},
+  {id:'mabe',    nome:'Mente Aberta',         req:{espirito:499},                 ef:(E,a) => ({mente: 49.5 + 0.05*E + 0.02*a.mente})},
 ];
-const ATTR_NOMES = {forca:'Força', constituicao:'Constituição', agilidade:'Agilidade', destreza:'Destreza', defF:'Def. física', defM:'Def. mágica', esqF:'Esq. física', esqM:'Esq. mágica', acF:'Acerto físico', acM:'Acerto mágico'};
+const ATTR_NOMES = {mente:'Mente', forca:'Força', constituicao:'Constituição', agilidade:'Agilidade', destreza:'Destreza', defF:'Def. física', defM:'Def. mágica', esqF:'Esq. física', esqM:'Esq. mágica', acF:'Acerto físico', acM:'Acerto mágico'};
 const buffOk = b => Object.keys(b.req).every(k => val(ATRIBUTOS.find(a => a.id === k)) >= b.req[k]);
 const buffMarcado = b => document.getElementById('bf-' + b.id).checked;
 /* retorna {forca, constituicao, agilidade, destreza, defF, defM, esqF, esqM, acF, acM} com o que cada buff ligado soma */
@@ -367,7 +368,7 @@ function buffCalc(){
   BUFFS.forEach(b => {
     if (!buffOk(b) || !buffMarcado(b)) return;
     const e = b.ef(a.espirito, a); porBuff[b.id] = e;
-    Object.keys(e).forEach(k => { r[k] = ['forca','constituicao','agilidade','destreza'].includes(k) ? Math.max(r[k] || 0, e[k]) : (r[k] || 0) + e[k]; });
+    Object.keys(e).forEach(k => { r[k] = (r[k] || 0) + e[k]; });
   });
   return {r, porBuff};
 }
@@ -808,7 +809,7 @@ function render(){
     cx.disabled = !ok; if (!ok) cx.checked = false;
     w.classList.toggle('off', !ok); w.classList.toggle('on', ok && cx.checked);
     const e = bc.porBuff[b.id];
-    document.getElementById('bft-' + b.id).textContent = e ? Object.keys(e).map(k => `+${Math.round(e[k])} ${ATTR_NOMES[k]}` + (bb[k] !== undefined && e[k] < bb[k] - 1e-9 && ['forca','constituicao','agilidade','destreza'].includes(k) ? ' (não soma: vale o maior)' : '')).join(' · ')
+    document.getElementById('bft-' + b.id).textContent = e ? Object.keys(e).map(k => `+${Math.round(e[k])} ${ATTR_NOMES[k]}`).join(' · ')
       : (ok ? 'Marque para aplicar' : 'Precisa de ' + Object.keys(b.req).map(k => `${ATTR_NOMES[k] || 'Espírito'} ${b.req[k]}`).join(' · '));
   });
 
