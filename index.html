@@ -357,6 +357,7 @@ const BUFFS = [
   {id:'cdiv',    nome:'Concentração Divina',  req:{espirito:148},                 ef:E => ({acF: 59.9 - 0.0364*(999 - E)})},
   {id:'carc',    nome:'Concentração Arcana',  req:{espirito:148},                 ef:E => ({acM: 60.2 - 0.0236*(999 - E)})},
   {id:'musc',    nome:'Músculos',             req:{espirito:198},                 ef:E => ({forca: 49.05 + 0.05*E})},
+  {id:'calma',   nome:'Calma',                req:{espirito:999},              ef:(E,a) => ({forca: 169.5 + 0.02*a.forca, constituicao: 169.5 + 0.02*a.constituicao, agilidade: 169.5 + 0.02*a.agilidade, destreza: 169.5 + 0.02*a.destreza, mente: 169.5 + 0.02*a.mente, espirito: 169.4})},
   {id:'mabe',    nome:'Mente Aberta',         req:{espirito:499},                 ef:(E,a) => ({mente: 49.5 + 0.05*E + 0.02*a.mente})},
 ];
 const ATTR_NOMES = {mente:'Mente', forca:'Força', constituicao:'Constituição', agilidade:'Agilidade', destreza:'Destreza', defF:'Def. física', defM:'Def. mágica', esqF:'Esq. física', esqM:'Esq. mágica', acF:'Acerto físico', acM:'Acerto mágico'};
@@ -881,7 +882,7 @@ function render(){
   const eq = statEquip();
   const bfv = [bb.acF || 0, bb.esqF || 0, bb.defF || 0, bb.acM || 0, bb.esqM || 0, bb.defM || 0];
   const subj = val(MAESTRIAS.find(m => m.id === 'subj'));   // Subjugação: +1 de esquiva mágica por ponto
-  const finais = [3*D + cb, 5*A + esqf, 0, 3*D + ea, 5*A + subj, 0.34*E].map((v, i) => v + eq[i] + bfv[i]);
+  const finais = [3*D + cb, 5*A + esqf, 0, 3*D + ea, 5*A + subj, 0.34*(val(ATRIBUTOS.find(a => a.id === 'espirito'))/10)].map((v, i) => v + eq[i] + bfv[i]);
   finais.forEach((v, i) => statOut[i].textContent = num(v));
   atualizarEquipUI();
 
