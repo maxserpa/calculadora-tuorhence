@@ -360,7 +360,7 @@ const BUFFS = [
   {id:'calma',   nome:'Calma',                req:{espirito:999},              ef:(E,a) => ({forca: 169.5 + 0.02*a.forca, constituicao: 169.5 + 0.02*a.constituicao, agilidade: 169.5 + 0.02*a.agilidade, destreza: 169.5 + 0.02*a.destreza, mente: 169.5 + 0.02*a.mente, espirito: 169.4})},
   {id:'mabe',    nome:'Mente Aberta',         req:{espirito:499},                 ef:(E,a) => ({mente: 49.5 + 0.05*E + 0.02*a.mente})},
 ];
-const ATTR_NOMES = {mente:'Mente', forca:'Força', constituicao:'Constituição', agilidade:'Agilidade', destreza:'Destreza', defF:'Def. física', defM:'Def. mágica', esqF:'Esq. física', esqM:'Esq. mágica', acF:'Acerto físico', acM:'Acerto mágico'};
+const ATTR_NOMES = {espirito:'Espírito', mente:'Mente', forca:'Força', constituicao:'Constituição', agilidade:'Agilidade', destreza:'Destreza', defF:'Def. física', defM:'Def. mágica', esqF:'Esq. física', esqM:'Esq. mágica', acF:'Acerto físico', acM:'Acerto mágico'};
 const buffOk = b => Object.keys(b.req).every(k => val(ATRIBUTOS.find(a => a.id === k)) >= b.req[k]);
 const buffMarcado = b => document.getElementById('bf-' + b.id).checked;
 /* retorna {forca, constituicao, agilidade, destreza, defF, defM, esqF, esqM, acF, acM} com o que cada buff ligado soma */
