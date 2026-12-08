@@ -350,10 +350,10 @@ const BUFFS = [
   {id:'escudo',  nome:'Escudo Invisível',     req:{constituicao:99, espirito:49}, ef:E => ({defF: 49.5 + 0.05*E})},
   {id:'anab',    nome:'Anabolizante',         req:{constituicao:99, espirito:99}, ef:(E,a) => ({constituicao: 49.5 + 0.05*E + 0.02*a.constituicao})},
   {id:'descr',   nome:'Descrença',            req:{espirito:99},                  ef:E => ({defM: 49.6 + 0.0505*E})},
-  {id:'arcanos', nome:'Esquiva Arcanos',      req:{agilidade:49, espirito:99},    ef:E => ({esqM: 72 - 0.0088*(999 - E)})},
-  {id:'divina',  nome:'Esquiva Divina',       req:{agilidade:49, espirito:99},    ef:E => ({esqF: 68.5 - 0.0094*(999 - E)})},
-  {id:'leveza',  nome:'Leveza',               req:{agilidade:99, espirito:99},    ef:(E,a) => ({agilidade: 49.5 + 0.05*E + 0.02*a.agilidade, esqF: 73.5 - 0.011*(999 - E)})},
-  {id:'harpia',  nome:'Olhos de Harpia',      req:{destreza:99, espirito:99},     ef:(E,a) => ({destreza: 49.5 + 0.05*E + 0.02*a.destreza, acF: 61.9 + 0.02*a.destreza - 0.0103*(999 - E)})},
+  {id:'arcanos', nome:'Esquiva Arcanos',      req:{agilidade:49, espirito:99},    ef:(E,a,c) => ({esqM: 62.06 + 0.02*c.agilidade - 0.0088*(999 - E)})},
+  {id:'divina',  nome:'Esquiva Divina',       req:{agilidade:49, espirito:99},    ef:(E,a,c) => ({esqF: 58.56 + 0.02*c.agilidade - 0.0094*(999 - E)})},
+  {id:'leveza',  nome:'Leveza',               req:{agilidade:99, espirito:99},    ef:(E,a,c) => ({agilidade: 49.5 + 0.05*E + 0.02*a.agilidade, esqF: 63.56 + 0.02*c.agilidade - 0.011*(999 - E)})},
+  {id:'harpia',  nome:'Olhos de Harpia',      req:{destreza:99, espirito:99},     ef:(E,a,c) => ({destreza: 49.5 + 0.05*E + 0.02*a.destreza, acF: 61.9 + 0.02*c.destreza - 0.0103*(999 - E)})},
   {id:'cdiv',    nome:'Concentração Divina',  req:{espirito:148},                 ef:E => ({acF: 59.9 - 0.0364*(999 - E)})},
   {id:'carc',    nome:'Concentração Arcana',  req:{espirito:148},                 ef:E => ({acM: 60.2 - 0.0236*(999 - E)})},
   {id:'musc',    nome:'Músculos',             req:{espirito:198},                 ef:E => ({forca: 49.05 + 0.05*E})},
@@ -366,10 +366,13 @@ const buffMarcado = b => document.getElementById('bf-' + b.id).checked;
 /* retorna {forca, constituicao, agilidade, destreza, defF, defM, esqF, esqM, acF, acM} com o que cada buff ligado soma */
 function buffCalc(){
   const a = {}; ATRIBUTOS.forEach(f => { a[f.id] = val(f); });
+  /* c = atributos já com o bônus da Calma: o jogo usa esse valor nos termos de acerto/esquiva dos outros buffs (calibrado no print) */
+  const c = Object.assign({}, a), bCalma = BUFFS.find(b => b.id === 'calma');
+  if (buffOk(bCalma) && buffMarcado(bCalma)) { const e = bCalma.ef(a.espirito, a, a); Object.keys(e).forEach(k => { c[k] = (c[k] || 0) + e[k]; }); }
   const r = {}, porBuff = {};
   BUFFS.forEach(b => {
     if (!buffOk(b) || !buffMarcado(b)) return;
-    const e = b.ef(a.espirito, a); porBuff[b.id] = e;
+    const e = b.ef(a.espirito, a, c); porBuff[b.id] = e;
     Object.keys(e).forEach(k => { r[k] = (r[k] || 0) + e[k]; });
   });
   return {r, porBuff};
