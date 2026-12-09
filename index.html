@@ -331,10 +331,11 @@ mk('input','nome',[34,61,462,106],22,{id:'nome',type:'text',value:'Guerreiro de 
 const barVida   = mk('div','barra vida',  [505,47,802,71],  15,{title:'Vida'});
 const barMana   = mk('div','barra mana',  [505,74,802,98],  15,{title:'Mana'});
 const barFolego = mk('div','barra folego',[505,101,802,125],15,{title:'Fôlego'});
-mk('input','',[52,160,128,200],22,{id:'level',type:'number',min:1,max:299,value:1,title:'Level (1–299)'});
+mk('input','',[52,160,128,200],22,{id:'level',type:'number',min:1,max:349,value:1,title:'Level (1–299; até 349 no Reset XX)'});
 mk('div','lbl left',[135,160,195,200],15,{text:'Level'});
-const resetEl = mk('select','',[197,160,273,200],22,{id:'reset',title:'Reset (0–20)'});
+const resetEl = mk('select','',[197,160,273,200],22,{id:'reset',title:'Reset (0–20 ou XX)'});
 for (let i = 0; i <= 20; i++) resetEl.add(new Option(i, i));
+resetEl.add(new Option('XX', 21));   // "Ultrapassar meus limites": pontos do Reset 20, level até 349
 mk('div','lbl left',[281,160,345,200],15,{text:'Reset'});
 mk('div','lbl right',[300,160,498,200],15,{text:'Pontos de atributo'});
 mk('div','lbl right',[300,367,498,407],15,{text:'Pontos de maestria'});
@@ -443,17 +444,24 @@ function toast(msg, tipo, ms){
 }
 
 /* ---------- Helpers ---------- */
+/* Reset XX (valor 21): pontos iguais ao Reset 20, o personagem segue do Level 299 até o 349 (+10 de atributo por level) */
+const RESET_XX = 21;
+const maxLevel = r => r >= RESET_XX ? 349 : 299;
+const minLevel = r => r >= RESET_XX ? 299 : 1;
+const rsTxt = r => r >= RESET_XX ? 'XX' : r;
+const resetPts = r => Math.min(r, 20);
 function getLevel(){
   let l = parseInt(levelEl.value, 10);
   if (isNaN(l)) l = 1;
-  return Math.min(299, Math.max(1, l));
+  const r = parseInt(resetEl.value, 10) || 0;
+  return Math.min(maxLevel(r), Math.max(minLevel(r), l));
 }
 const getReset = () => parseInt(resetEl.value, 10) || 0;
 /* Reset 0 começa com 30 de atributo e 15 de maestria.
    A partir do Reset 1 o início é 100 × reset (atributo) e 50 × reset (maestria); os 30/15 não entram.
    Em ambos os casos cada level acima do 1 soma +10 de atributo e +5 de maestria. */
-const totalAttr = () => (getReset() === 0 ? 30 : 100*getReset()) + 10*(getLevel()-1);
-const totalMast = () => (getReset() === 0 ? 15 : 50*getReset()) + 5*(getLevel()-1);
+const totalAttr = () => (getReset() === 0 ? 30 : 100*resetPts(getReset())) + 10*(getLevel()-1);
+const totalMast = () => (getReset() === 0 ? 15 : 50*resetPts(getReset())) + 5*(getLevel()-1);
 const val = f => { const v = parseInt($(f.id).value, 10); return isNaN(v) ? f.base : Math.max(f.base, v); };
 const spent = list => list.reduce((s,f)=> s + (val(f) - f.base), 0);
 const num = n => String(Math.round(Math.abs(n) * 100) / 100);
@@ -595,7 +603,7 @@ function resumoEquip(){
   if (rq){
     linhas.req.push(['Atributos mínimos', rq.attrs]);
     linhas.req.push(['Pontos de atributo', String(rq.pts)]);
-    linhas.req.push(['Mínimo para usar tudo', rq.est ? `Level ${rq.est.level} · Reset ${rq.est.reset}` : 'impossível (acima do máximo do jogo)']);
+    linhas.req.push(['Mínimo para usar tudo', rq.est ? `Level ${rq.est.level} · Reset ${rsTxt(rq.est.reset)}` : 'impossível (acima do máximo do jogo)']);
   }
   if (arma){
     const st = [];
@@ -722,12 +730,12 @@ const agendarRequisitos = () => { clearTimeout(tReq); tReq = setTimeout(aplicarR
 
 /* ---- planejamento: equipar ajusta atributos, level e reset ---- */
 const ATTR_NOME_POR_ID = Object.fromEntries(Object.entries(ATTR_ID).map(([n, id]) => [id, n]));
-const pontosAttrDe = (lv, rs) => (rs === 0 ? 30 : 100 * rs) + 10 * (lv - 1);
-const pontosMastDe = (lv, rs) => (rs === 0 ? 15 : 50 * rs) + 5 * (lv - 1);
+const pontosAttrDe = (lv, rs) => (rs === 0 ? 30 : 100 * resetPts(rs)) + 10 * (lv - 1);
+const pontosMastDe = (lv, rs) => (rs === 0 ? 15 : 50 * resetPts(rs)) + 5 * (lv - 1);
 /* primeiro (reset, level), na ordem de progressão e a partir do atual, que comporta os pontos pedidos */
 function estadoMinimo(ptsA, ptsM, r0, l0){
-  for (let r = r0; r <= 20; r++){
-    for (let l = (r === r0 ? l0 : 1); l <= 299; l++){
+  for (let r = r0; r <= RESET_XX; r++){
+    for (let l = (r === r0 ? l0 : minLevel(r)); l <= maxLevel(r); l++){
       if (pontosAttrDe(l, r) >= ptsA && pontosMastDe(l, r) >= ptsM) return {reset: r, level: l};
     }
   }
@@ -802,20 +810,20 @@ function escolher(it){
   Object.keys(it.r).forEach(a => { const id = ATTR_ID[a]; if (it.r[a] > novos[id]) novos[id] = it.r[a]; });
   const ptsA = ATRIBUTOS.reduce((s, f) => s + (novos[f.id] - f.base), 0);
   const ptsM = spent(MAEST_POOL);
-  const maxA = pontosAttrDe(299, 20);
+  const maxA = pontosAttrDe(349, RESET_XX);
   if (ptsA > maxA){
-    toast(`${it.n} não pode ser equipado com esta distribuição: exigiria ${ptsA} pontos de atributo e o máximo do jogo é ${maxA} (Level 299 / Reset 20).`);
+    toast(`${it.n} não pode ser equipado com esta distribuição: exigiria ${ptsA} pontos de atributo e o máximo do jogo é ${maxA} (Level 349 / Reset XX).`);
     return;
   }
   const subReset = it.rs && getReset() < it.rs;
   const est = subReset ? estadoMinimo(ptsA, ptsM, it.rs, 1) : estadoMinimo(ptsA, ptsM, getReset(), getLevel());
-  if (!est){ toast(`${it.n} não cabe nos pontos disponíveis até o Reset 20.`); return; }
+  if (!est){ toast(`${it.n} não cabe nos pontos disponíveis até o Reset XX.`); return; }
   const mudou = ATRIBUTOS.filter(f => novos[f.id] !== val(f)).map(f => `${f.nome} ${novos[f.id]}`);
   const subiuNivel = est.level !== getLevel() || est.reset !== getReset();
   ATRIBUTOS.forEach(f => { $(f.id).value = novos[f.id]; });
   levelEl.value = est.level; resetEl.value = est.reset;
   if (mudou.length || subiuNivel){
-    toast(`Para usar ${it.n}: ${[...mudou, subiuNivel ? `Level ${est.level} · Reset ${est.reset}` : ''].filter(Boolean).join(' · ')} (ajustado automaticamente).`, 'info', 6000);
+    toast(`Para usar ${it.n}: ${[...mudou, subiuNivel ? `Level ${est.level} · Reset ${rsTxt(est.reset)}` : ''].filter(Boolean).join(' · ')} (ajustado automaticamente).`, 'info', 6000);
   }
   equip[pkSlot.id] = it;
   const tira = (id, motivo) => { if (equip[id]){ toast(`${equip[id].n} foi removido: ${motivo}.`); equip[id] = null; } };
@@ -944,9 +952,10 @@ bindGroup(MAEST_POOL, totalMast, 'maestria');
 
 levelEl.addEventListener('input', () => {
   const raw = parseInt(levelEl.value, 10);
-  if (!isNaN(raw) && (raw > 299 || raw < 1)){
-    levelEl.value = raw > 299 ? 299 : 1;
-    toast('O level deve estar entre 1 e 299.');
+  const mx = maxLevel(getReset()), mn = minLevel(getReset());
+  if (!isNaN(raw) && (raw > mx || raw < mn)){
+    levelEl.value = raw > mx ? mx : mn;
+    toast(mx === 349 ? 'No Reset XX o level vai de 299 a 349.' : 'O level deve estar entre 1 e 299.');
   }
   enforceTotals(); render(); agendarRequisitos();
 });
@@ -960,7 +969,7 @@ $('buffTodos').addEventListener('click', () => {
   $('buffTodos').textContent = marcar ? 'Desmarcar todos' : 'Marcar todos';
   render();
 });
-resetEl.addEventListener('change', () => { enforceTotals(); aplicarRequisitos(); });
+resetEl.addEventListener('change', () => { levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
 
 /* ---------- Salvar print (PNG) ----------
    Desenha o quadro principal (no tamanho original da imagem) e os bônus em um canvas e baixa como PNG. */
@@ -1148,7 +1157,7 @@ function salvarPrint(){
       const nome = ($('nome').value || 'personagem').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'personagem';
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `tuorhence-${nome}-lvl${getLevel()}-r${getReset()}.png`;
+      a.href = url; a.download = `tuorhence-${nome}-lvl${getLevel()}-r${rsTxt(getReset())}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       const btn = $('btnPrint'); btn.textContent = 'Print salvo!';
