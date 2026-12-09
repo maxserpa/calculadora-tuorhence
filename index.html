@@ -953,13 +953,14 @@ bindGroup(MAEST_POOL, totalMast, 'maestria');
 levelEl.addEventListener('input', () => {
   const raw = parseInt(levelEl.value, 10);
   const mx = maxLevel(getReset()), mn = minLevel(getReset());
-  if (!isNaN(raw) && (raw > mx || raw < mn)){
-    levelEl.value = raw > mx ? mx : mn;
+  /* durante a digitação só o teto é aplicado; o mínimo vale ao sair do campo (senão no XX "3" viraria 299 antes de digitar "320") */
+  if (!isNaN(raw) && raw > mx){
+    levelEl.value = mx;
     toast(mx === 349 ? 'No Reset XX o level vai de 299 a 349.' : 'O level deve estar entre 1 e 299.');
   }
   enforceTotals(); render(); agendarRequisitos();
 });
-levelEl.addEventListener('change', () => { levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
+levelEl.addEventListener('change', () => { const r = parseInt(levelEl.value, 10); if (!isNaN(r) && r < minLevel(getReset())) toast('No Reset XX o level vai de 299 a 349.'); levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
 $('renegado').addEventListener('change', render);
 BUFFS.forEach(b => document.getElementById('bf-' + b.id).addEventListener('change', render));
 $('buffTodos').addEventListener('click', () => {
@@ -969,7 +970,7 @@ $('buffTodos').addEventListener('click', () => {
   $('buffTodos').textContent = marcar ? 'Desmarcar todos' : 'Marcar todos';
   render();
 });
-resetEl.addEventListener('change', () => { levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
+resetEl.addEventListener('change', () => { levelEl.min = minLevel(getReset()); levelEl.max = maxLevel(getReset()); levelEl.value = getLevel(); enforceTotals(); aplicarRequisitos(); });
 
 /* ---------- Salvar print (PNG) ----------
    Desenha o quadro principal (no tamanho original da imagem) e os bônus em um canvas e baixa como PNG. */
